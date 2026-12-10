@@ -1,4 +1,4 @@
-# math-exam-hwpx
+# Mhwpx
 
 시험지 PDF를 주면 Codex가 인쇄된 문제와 필기를 구분해 읽고, 그림을 다시 그린 뒤 본문과 수식을 편집할 수 있는 HWPX를 만든다. 설치 단위는 Codex 스킬 하나다. 각 사용자의 작업 폴더에서 작동한다.
 
@@ -6,21 +6,21 @@
 
 Codex에 다음과 같이 요청한다.
 
-> GitHub의 Reyoonmath/math-exam-hwpx 스킬을 설치해줘.
+> GitHub의 Reyoonmath/Mhwpx 스킬을 설치해줘.
 
 Node.js 22.20 이상이 있는 경우에는 작업 폴더의 터미널에서 다음 한 줄로 설치할 수 있다. 모든 프로젝트에서 사용하려면 `-g`를 추가한다.
 
 ```powershell
-npx skills add Reyoonmath/math-exam-hwpx -a codex -y
+npx skills add Reyoonmath/Mhwpx -a codex -y
 ```
 
 설치 후 스킬을 사용할 수 있는 새 턴에서 자신의 시험지 PDF를 첨부하고 요청한다.
 
-> $math-exam-hwpx 이 시험지를 편집 가능한 HWPX로 만들어줘. 필기와 정답 체크를 제외하고 원래 문항 번호, 배점, 논술형을 유지해줘.
+> $mhwpx 이 시험지를 편집 가능한 HWPX로 만들어줘. 필기와 정답 체크를 제외하고 원래 문항 번호, 배점, 논술형을 유지해줘.
 
 ## 첫 실행 환경
 
-최종 인쇄 지면까지 검수하려면 데스크톱 한글이 설치된 Windows 계정과 한글 Automation 파일 접근 승인 모듈이 필요하다. 그림을 포함하면 Tectonic과 등록된 수식·한글 글꼴도 사용한다. 스킬의 `run.ps1 setup`이 전용 Python 환경을 구성하고 `doctor`가 설치 상태를 확인한다. [환경 준비 안내](skills/math-exam-hwpx/references/setup.md)
+최종 인쇄 지면까지 검수하려면 데스크톱 한글이 설치된 Windows 계정과 한글 Automation 파일 접근 승인 모듈이 필요하다. 그림을 포함하면 Tectonic과 등록된 수식·한글 글꼴도 사용한다. 스킬의 `run.ps1 setup`이 전용 Python 환경을 구성하고 `doctor`가 설치 상태를 확인한다. [환경 준비 안내](skills/mhwpx/references/setup.md)
 
 ## 어떻게 재현하는가
 
@@ -29,7 +29,7 @@ PDF 페이지별 이미지·텍스트 → Codex 판독 원고와 도판 작도�
 저장소를 내려받았다면 다음 PowerShell 명령으로 예제를 재현할 수 있다. 출력 폴더는 매번 새 경로를 쓴다.
 
 ```powershell
-$runner = (Resolve-Path .\skills\math-exam-hwpx\run.ps1).Path
+$runner = (Resolve-Path .\skills\mhwpx\run.ps1).Path
 & $runner setup
 & $runner doctor
 & $runner inspect .\examples\practice.pdf --out .\sample-source

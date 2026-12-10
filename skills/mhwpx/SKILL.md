@@ -1,5 +1,5 @@
 ---
-name: math-exam-hwpx
+name: mhwpx
 description: 한국 수학 시험지 PDF나 스캔을 원문 판독, TikZ 재작도, 모고조판 서식, 편집 가능한 한글 수식과 한글 재열기 검수를 거쳐 HWPX 문제지로 만든다. 기존 시험지를 학생용으로 복원하거나 재조판할 때 사용한다.
 ---
 

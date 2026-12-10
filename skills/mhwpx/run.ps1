@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $command, $remaining = $args
 $envRoot = if ($env:MATH_EXAM_ENV) { $env:MATH_EXAM_ENV } else {
-    Join-Path $env:LOCALAPPDATA 'CodexSkills\math-exam-hwpx\venv-py312'
+    Join-Path $env:LOCALAPPDATA 'CodexSkills\mhwpx\venv-py312'
 }
 $runtime = Join-Path $envRoot 'Scripts\python.exe'
 if ($command -eq 'setup') {
