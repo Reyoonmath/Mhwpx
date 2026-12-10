@@ -1,0 +1,5 @@
+\draw[axis] (12,78) -- (151,78);
+\draw[axis] (40,105) -- (40,5);
+\draw[curve] (22,18) -- (136,94);
+\fill (A) circle[radius=1.20bp];
+\fill (B) circle[radius=1.20bp];

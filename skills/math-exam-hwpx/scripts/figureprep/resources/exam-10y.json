@@ -1,0 +1,16 @@
+{
+  "label_pt": 10.0,
+  "curve_bp": 0.84,
+  "axis_bp": 0.36,
+  "guide_bp": 0.48,
+  "curve_black_percent": 100,
+  "axis_black_percent": 100,
+  "guide_black_percent": 100,
+  "dotted_bp": 0.36,
+  "dash_on_bp": 1.6,
+  "dash_off_bp": 0.84,
+  "dash_cap": "butt",
+  "arrow_length_bp": 5.0,
+  "arrow_width_bp": 3.1,
+  "shade_percent": 15
+}

@@ -1,0 +1,13 @@
+{
+  "style_profile": "exam-10y",
+  "canvas": [160, 110],
+  "construction": "좌표축을 같은 비율로 두고 A(0, 2)와 B(3, 0)을 연결하는 직선을 양 끝 너머까지 연장한다.",
+  "points": {"O": [40, 78], "A": [40, 30], "B": [112, 78]},
+  "labels": [
+    {"label_id":"origin", "source":"O", "script":"rm O", "at_point":"O", "anchor":"north east", "shift_bp":[-2,-2]},
+    {"label_id":"interceptA", "source":"A", "script":"rm A", "at_point":"A", "anchor":"south west", "shift_bp":[2,2]},
+    {"label_id":"interceptB", "source":"B", "script":"rm B", "at_point":"B", "anchor":"south west", "shift_bp":[2,2]},
+    {"label_id":"axisX", "source":"x", "script":"x", "at":[151,78], "anchor":"north", "shift_bp":[0,-2]},
+    {"label_id":"axisY", "source":"y", "script":"y", "at":[40,5], "anchor":"west", "shift_bp":[3,0]}
+  ]
+}
