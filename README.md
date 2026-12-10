@@ -6,7 +6,13 @@
 
 Codex에 다음과 같이 요청한다.
 
-> $skill-installer https://github.com/Reyoonmath/math-exam-hwpx/tree/main/skills/math-exam-hwpx 에 있는 스킬을 설치해줘.
+> GitHub의 Reyoonmath/math-exam-hwpx 스킬을 설치해줘.
+
+Node.js 22.20 이상이 있는 경우에는 작업 폴더의 터미널에서 다음 한 줄로 설치할 수 있다. 모든 프로젝트에서 사용하려면 `-g`를 추가한다.
+
+```powershell
+npx skills add Reyoonmath/math-exam-hwpx -a codex -y
+```
 
 설치 후 스킬을 사용할 수 있는 새 턴에서 자신의 시험지 PDF를 첨부하고 요청한다.
 
