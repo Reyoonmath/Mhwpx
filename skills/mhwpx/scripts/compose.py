@@ -9,7 +9,7 @@ import re
 import sys
 
 from lxml import etree as E
-from model import load_exam
+from model import MARKS as marks, load_exam
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 D = Path(sys.argv[2]).resolve()
@@ -56,7 +56,7 @@ def clone_def(group, before):
 def pp(base=5, align=None, before=None, after=None, left=None, right=None, indent=None, leading=None, tab=None, border=None):
     val = clone_def(para_defs,base)
     if align: child(val,"align").set("horizontal",align)
-    child(val,"breakSetting").set("breakNonLatinWord","KEEP_WORD")
+    setattrs(child(val,"breakSetting"), breakNonLatinWord="KEEP_WORD", breakLatinWord="KEEP_WORD")
     if tab is not None: val.set("tabPrIDRef",str(tab))
     if border: setattrs(child(val,"border"),borderFillIDRef=border,offsetBottom=190)
     for margin in val.findall(".//{*}margin"):
@@ -83,7 +83,7 @@ def enrich(p,s,c=12):
         if token.startswith("$"):
             eq=deepcopy(eqs[token[1:-1]]); setattrs(eq,id=uid(),zOrder=0)
             r=run(p,c);r.append(eq);put(r,"hp:t")
-        elif token.startswith("【"):
+        elif token in ("【가】", "【나】", "【다】"):
             txt(p,"　　 ("+token[1]+") 　　",boxchar.get("id"))
         elif token=="\t": put(put(run(p,c),"hp:t"),"hp:tab",width=1000,leader=0,type=1)
         elif token=="\n": put(put(run(p,c),"hp:t"),"hp:lineBreak")
@@ -158,7 +158,8 @@ figdir=D/"drawings"
 assets=json.loads((D/"drawings.json").read_text(encoding="utf8"))
 def figure(n):
     rec=next(r for r in assets if r["number"]==n)
-    assert hashlib.sha256((figdir/rec["file"]).read_bytes()).hexdigest()==rec["sha256"]
+    if hashlib.sha256((figdir/rec["file"]).read_bytes()).hexdigest()!=rec["sha256"]:
+        raise ValueError(f"Drawing changed before placement: {n}")
     w,h=[round(rec[k]*7200/25.4) for k in ("width_mm","height_mm")]
     pic=deepcopy(picproto);setattrs(pic,id=uid(),instid=uid(),zOrder=0)
     for tag in ["orgSz","curSz","sz"]: setattrs(child(pic,tag),width=w,height=h)
@@ -169,7 +170,6 @@ def figure(n):
     child(pic,"img").set("binaryItemIDRef",f"figure{n}")
     p=para(pp(base=5,align="CENTER",before=3,after=8,leading=110));r=run(p,12);r.append(pic);put(r,"hp:t")
     return p
-marks="①②③④⑤⑥⑦⑧⑨⑩"
 def choices(vals,n):
     mode=questions[n].get("choice_rows","auto")
     widths=[14+sum(int(child(eqs[t[1:-1]],"sz").get("width"))/100

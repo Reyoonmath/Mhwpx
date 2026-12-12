@@ -15,6 +15,13 @@ DEFAULT = ROOT / "resources" / "style.json"
 EXAM = "exam-10y"
 
 
+def plan_profile(plan, *, standalone=False):
+    profile = plan.get("style_profile", EXAM if standalone else None)
+    if profile not in (None, EXAM):
+        raise ValueError(f"알 수 없는 작도 기준: {profile}")
+    return profile
+
+
 def style_config(path=None, width_mm=None, profile=None):
     data = json.loads(DEFAULT.read_text(encoding="utf-8"))
     if profile is not None:

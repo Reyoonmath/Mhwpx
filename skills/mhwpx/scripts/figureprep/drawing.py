@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 import pymupdf as pdf
 
@@ -20,6 +20,9 @@ from .render import (
     validate_plan,
 )
 from .style import label_size
+
+FIGURE_ERRORS = (ValueError, RuntimeError, KeyError, OSError, TypeError, IndexError, OverflowError,
+                 AttributeError, BadZipFile, subprocess.SubprocessError)
 
 
 @dataclass
@@ -39,6 +42,9 @@ class PreparedDrawing:
         return [*self.label_jobs, *self.probes.values()]
 
     def finish(self, fonts, compiler, records):
+        return self.compose_assets(self.verify_labels(fonts, records), compiler)
+
+    def verify_labels(self, fonts, records):
         sizes = {}
         for key, (_, path) in self.probes.items():
             record = records[path]
@@ -75,9 +81,15 @@ class PreparedDrawing:
                          asset=crop.relative_to(self.folder).as_posix())
         if self.labels:
             label_hwpx(self.labels, self.folder / "labels.hwpx", self.style, fonts)
+        return engine
+
+    def compose_assets(self, engine, compiler):
         probes = {}
         pixels = compose(self.folder, self.plan, self.width, self.height, self.style, self.labels, compiler,
                          target_ink=self.target_ink, probe_cache=probes)
+        return self.result(engine, pixels, probes)
+
+    def result(self, engine, pixels, probes):
         write_json(self.folder / "labels.json", self.labels)
         return {
             "width_bp": self.width, "height_bp": self.height, "png": self.folder / "insert.png",
@@ -110,10 +122,13 @@ def prepare_drawing(folder, source, plan, width, height, style, fonts, scratch, 
         size = label_size(label, style)
         label["size_pt"] = size
         hwpx = assets / (lid + ".hwpx")
-        label_hwpx([label], hwpx, style, fonts)
         job = (hwpx, scratch / (lid + ".pdf"), scratch / (lid + ".hwpx"))
         if kind == "math":
+            # EquationCreate starts with a blank document; the saved and reopened
+            # HWPX is copied to the final asset path after script verification.
             job += ({"script": label["script"], "size": round(size * 100), "font": fonts["math_font"]["family"]},)
+        else:
+            label_hwpx([label], hwpx, style, fonts)
         label_jobs.append(job)
         key = (kind, size)
         if key not in probes:
@@ -132,11 +147,8 @@ def export_drawing_labels(drawings):
         return {}
     records = native_export(jobs, partial=True)
     by_pdf = {job[1]: record for job, record in zip(jobs, records, strict=True)}
-    # Keep completed figures. An interrupted figure needs all its labels and probes from one instance.
-    for group in groups:
-        if not any(by_pdf[job[1]]["status"] == "interrupted"
-                   or by_pdf[job[1]].get("reason") == "PDF export missing" for job in group):
-            continue
+
+    def retry(group):
         try:
             for job in group:
                 for path in job[1:3]:
@@ -146,6 +158,23 @@ def export_drawing_labels(drawings):
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
             for job in group:
                 by_pdf[job[1]] = {"status": "failed", "reason": str(exc)}
+
+    # Keep completed figures. An interrupted figure needs all its labels and probes from one instance.
+    waiting = []
+    for group in groups:
+        states = {by_pdf[job[1]]["status"] for job in group}
+        if states == {"unstarted"}:
+            waiting.append(group)
+        elif states.intersection({"interrupted", "unstarted"}) or any(
+                by_pdf[job[1]].get("retryable") for job in group):
+            retry(group)
+    if waiting:
+        retry([job for group in waiting for job in group])
+        # If this worker also stopped, isolate the affected figure and its remaining tail.
+        for group in waiting:
+            if any(by_pdf[job[1]]["status"] in ("interrupted", "unstarted") or
+                   by_pdf[job[1]].get("retryable") for job in group):
+                retry(group)
     return by_pdf
 
 

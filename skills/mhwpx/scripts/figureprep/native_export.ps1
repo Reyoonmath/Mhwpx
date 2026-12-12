@@ -41,6 +41,8 @@ function Open-HwpxDocument([string]$Path) {
     }
     Assert-HancomDocument $hwp $Path
 }
+$sessionGuard = Enter-HancomPdfSession
+try {
 $before = @(Get-Process -Name Hwp -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
 $hwp = $null
 $window = $null
@@ -68,7 +70,11 @@ try {
         exit 23
     }
     $version = [string]$hwp.Version
+    $currentJob = -1
     foreach ($job in $jobs) {
+        $currentJob++
+        # A completed job has its own record. Write the index before touching this document.
+        [IO.File]::WriteAllText($Request + '.started', $currentJob.ToString(), [Text.Encoding]::ASCII)
         try {
             Assert-HancomDocument $hwp ''
             if ($job.equation) {
@@ -83,14 +89,15 @@ try {
                 Open-HwpxDocument $job.normalized
             }
             $count = [int]$hwp.PageCount
-            Invoke-HwpAction 'FileSaveAsPdf' @{FileName=$job.pdf; Format='PDF'}
-            $deadline = [DateTime]::UtcNow.AddSeconds(5)
-            while (-not (Test-Path -LiteralPath $job.pdf -PathType Leaf) -and [DateTime]::UtcNow -lt $deadline) {
-                Start-Sleep -Milliseconds 100
+            $timing = Save-HancomReviewPdf $job.pdf {
+                Invoke-HwpAction 'FileSaveAsPdf' @{FileName=$job.pdf; Format='PDF'}
             }
-            if (-not (Test-Path -LiteralPath $job.pdf -PathType Leaf)) { throw 'PDF export missing' }
-            $record = @{engine='Hancom HwpObject'; version=$version; pages=$count; status='exported'}
-        } catch { $record = @{engine='Hancom HwpObject'; version=$version; status='failed'; reason=$_.Exception.Message} }
+            $record = @{engine='Hancom HwpObject'; version=$version; pages=$count; status='exported'
+                        pdf_export=$timing; session_wait_ms=$sessionGuard.wait_ms}
+        } catch {
+            $record = @{engine='Hancom HwpObject'; version=$version; status='failed'; reason=$_.Exception.Message}
+            if ($record.reason -like 'Hancom did not finish the native PDF:*') { $record.retryable = $true }
+        }
         finally { $hwp.Clear(1) | Out-Null }
         $record.file_access_module = $fileAccess
         $record.process_id = $nativePid
@@ -105,3 +112,4 @@ try {
         }
     }
 }
+} finally { Exit-HancomPdfSession $sessionGuard }

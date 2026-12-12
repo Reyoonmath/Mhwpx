@@ -47,6 +47,12 @@ def validate_plan(plan, r):
     validate_drawing(plan)
 
 
+def _coordinate_pair(values, field, label_id):
+    if (not isinstance(values, (list, tuple)) or len(values) != 2 or
+            not all(type(v) in (float, int) and math.isfinite(v) for v in values)):
+        raise ValueError(f"표기 {label_id}의 {field}에는 좌표 두 개가 필요합니다.")
+
+
 def validate_drawing(plan):
     if plan.get("issues"):
         raise ValueError("작도안 검수 항목: " + " / ".join(map(str, plan["issues"])))
@@ -58,9 +64,10 @@ def validate_drawing(plan):
     names = set()
     for label in plan["labels"]:
         k = label["label_id"]
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", k) or k in names:
+        if (not isinstance(k, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", k)
+                or k.casefold() in names or re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[1-9]", k, re.I)):
             raise ValueError(f"Invalid/duplicate label_id: {k}")
-        names.add(k)
+        names.add(k.casefold())
         if (
             label.get("kind", "math") not in ("math", "text")
             or not label["source"]
@@ -79,8 +86,10 @@ def validate_drawing(plan):
             "south east",
         ):
             raise ValueError(f"Unknown anchor: {k}")
-        if not all(math.isfinite(v) for v in (*label_position(label, points), *label.get("shift_bp", [0, 0]))):
-            raise ValueError(f"Invalid coordinates: {k}")
+        if "at_point" not in label and "at" not in label:
+            raise ValueError(f"표기 {k}의 at 또는 at_point가 필요합니다.")
+        _coordinate_pair(label_position(label, points), "at", k)
+        _coordinate_pair(label.get("shift_bp", [0, 0]), "shift_bp", k)
         if "size_pt" in label and (not math.isfinite(label["size_pt"]) or label["size_pt"] <= 0):
             raise ValueError(f"수식의 인쇄 크기를 확인하세요: {k}")
         if "source_roi" in label:

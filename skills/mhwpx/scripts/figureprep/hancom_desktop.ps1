@@ -172,6 +172,54 @@ try {
     }
 }
 
+function Enter-HancomPdfSession {
+    # Overlapping HwpObject lifetimes have lost PDF output on this installation
+    # even with serialized FileSaveAsPdf calls. Queue only the COM lifetime.
+    $mutex = [Threading.Mutex]::new($false, 'Local\MogoHancomPdfExport-v1')
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        try { $owned = $mutex.WaitOne(120000) }
+        catch [Threading.AbandonedMutexException] { $owned = $true }
+        if (-not $owned) { throw 'Timed out waiting for another Hancom PDF session' }
+        return @{mutex=$mutex; wait_ms=$timer.ElapsedMilliseconds}
+    } catch {
+        $mutex.Dispose()
+        throw
+    }
+}
+
+function Exit-HancomPdfSession($Session) {
+    try { $Session.mutex.ReleaseMutex() } finally { $Session.mutex.Dispose() }
+}
+
+function Save-HancomReviewPdf([string]$Path, [scriptblock]$Export) {
+        if ([IO.File]::Exists($Path)) { throw "PDF already exists: $Path" }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        & $Export | Out-Null
+        $actionDone = $timer.ElapsedMilliseconds
+        do {
+            $stream = $null
+            try {
+                $stream = [IO.File]::Open($Path, 'Open', 'Read', 'Read')
+                if ($stream.Length -gt 8) {
+                    $length = [int][Math]::Min([long]1024, $stream.Length)
+                    $buffer = [byte[]]::new($length)
+                    $stream.Position = $stream.Length - $length
+                    if ($stream.Read($buffer, 0, $length) -eq $length -and
+                        [Text.Encoding]::ASCII.GetString($buffer) -match '%%EOF\s*$') {
+                        return @{action_ms=$actionDone; ready_ms=$timer.ElapsedMilliseconds-$actionDone}
+                    }
+                }
+            } catch [IO.IOException] {
+                # The converter can still be creating or writing the file.
+            } finally {
+                if ($null -ne $stream) { $stream.Dispose() }
+            }
+            Start-Sleep -Milliseconds 80
+        } while ($timer.ElapsedMilliseconds - $actionDone -lt 15000)
+        throw "Hancom did not finish the native PDF: $Path"
+}
+
 function Assert-HancomDocument($Hwp, [string]$ExpectedPath) {
     if ($Hwp.XHwpWindows.Count -ne 1 -or $Hwp.XHwpDocuments.Count -ne 1 -or $Hwp.XHwpWindows.Item(0).Visible) {
         throw 'Expected one hidden window with one document in the owned Hancom instance.'

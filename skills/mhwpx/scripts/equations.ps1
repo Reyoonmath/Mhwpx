@@ -21,7 +21,7 @@ $nativeHwp=$null
 $nativeWindow=$null
 $ownedProcessConfirmed=$false
 $nativeProcessId=0
-$processIdsBefore=@(Get-Process | Select-Object -ExpandProperty Id)
+. (Join-Path $PSScriptRoot 'figureprep/hwp_file_access.ps1')
 if(-not ('MogoProbeWindowIdentity' -as [type])){
  Add-Type -TypeDefinition @'
 using System;
@@ -41,7 +41,10 @@ function Open-Native([string]$path) {
  if (-not $nativeHwp.Open($path, 'HWPX', 'versionwarning:false')) { throw "Hancom open failed: $path" }
  Assert-HancomDocument $nativeHwp $path
 }
+$sessionGuard=Enter-HancomPdfSession
 try{
+try{
+ $processIdsBefore=@(Get-Process -Name Hwp -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
  $nativeHwp=New-Object -ComObject HWPFrame.HwpObject
  $nativeWindow=$nativeHwp.XHwpWindows.Item(0)
  [uint32]$windowProcessId=0
@@ -55,7 +58,7 @@ try{
  [HancomBackground.Desktop]::BindProcess($env:HANCOM_WORKER_DESKTOP,$nativeProcessId)
  $nativeWindow.Visible=$false
  $moduleName = if ($env:FIGUREPREP_HWP_MODULE) { $env:FIGUREPREP_HWP_MODULE } else { 'FilePathCheckerModuleExample' }
- if (-not $nativeHwp.RegisterModule('FilePathCheckDLL', $moduleName)) { throw "Hancom file access module registration failed: $moduleName" }
+ $fileAccess=Initialize-HwpFileAccess $nativeHwp (Get-Process -Id $nativeProcessId).MainModule.FileName $moduleName
  Assert-HancomDocument $nativeHwp ''
  $version=[string]$nativeHwp.Version
  if($specData.template_hwpx){
@@ -76,14 +79,16 @@ try{
  Act 'FileSaveAs' @{FileName=($stem+'.hwpx');Format='HWPX'}
  $nativeHwp.Clear(1)|Out-Null
  Open-Native ($stem+'.hwpx')
- Act 'FileSaveAsPdf' @{FileName=($stem+'.pdf');Format='PDF'}
+ $timing=Save-HancomReviewPdf ($stem+'.pdf') { Act 'FileSaveAsPdf' @{FileName=($stem+'.pdf');Format='PDF'} }
  $pageCount=[int]$nativeHwp.PageCount
  $nativeHwp.Clear(1)|Out-Null
  $record=[ordered]@{engine=@{product='Hancom HwpObject';version=$version};spec_path=(Resolve-Path -LiteralPath $Spec).Path;spec_sha256=(Get-DocumentHash $Spec);hwpx_path=$stem+'.hwpx';hwpx_sha256=(Get-DocumentHash ($stem+'.hwpx'));pdf_path=$stem+'.pdf';pdf_sha256=(Get-DocumentHash ($stem+'.pdf'));page_count=$pageCount;reopened_in_hancom=$true;visual_review='pending'}
  $record['input_preserved']=($record.spec_sha256 -eq $specHashBefore)
  $record['owned_native_process']=@{ownership_confirmed=$ownedProcessConfirmed;process_id=$nativeProcessId}
  $record['worker_desktop']=$env:HANCOM_WORKER_DESKTOP
- $record['file_access_module']=@{name=$moduleName; registered=$true}
+ $record['file_access_module']=$fileAccess
+ $record['pdf_export']=$timing
+ $record['session_wait_ms']=$sessionGuard.wait_ms
  if($specData.template_hwpx){$record['diagnostic_template']=@{path=$templatePath;sha256=(Get-DocumentHash $templatePath)}}
  $record|ConvertTo-Json -Depth 8|Set-Content -LiteralPath ($stem+'.json') -Encoding UTF8
  $record|ConvertTo-Json -Depth 8
@@ -95,3 +100,4 @@ try{
   }
  }
 }
+}finally{Exit-HancomPdfSession $sessionGuard}
